@@ -317,7 +317,7 @@ Com PASS:
 2. **Push + PR:**
    ```bash
    git push -u origin feature/spec-<change>
-   gh pr create --title "feat(<change>): implement <change>" --body-file openspec/changes/<change>/qa-report.md --base main
+   gh pr create --title "feat(<change>)" --body "$(cat openspec/changes/<change>/qa-report-final.md)" --base main
    ```
 
 3. **Relatório HTML consolidado:** Gerar `openspec/changes/<change>/report.html` com:
@@ -339,7 +339,8 @@ Com PASS:
 - **tasks.md é fonte de progresso.** Checkbox só após comportamento completo.
 - **Não reduzir escopo do spec** para fazer QA passar.
 - **Toda correção precisa de evidência de verificação.**
-- **Segredos e credenciais nunca entram em prompts ou relatórios.**
+- **Segredos, credenciais e caminhos locais nunca entram em prompts, relatórios ou comentários.** Nunca exibir `/Users/`, `C:\`, ou caminhos absolutos da máquina do usuário — substituir por nomes relativos (`src/`, `backend/`, `<repo>/`).
+- **NUNCA usar caminhos absolutos em commits, PRs, reports ou prompts.**
 - **NUNCA usar `git add .` no commit de artefatos.** Adicionar apenas `openspec/changes/<change>`.
 - **Sem worktree criada → fluxo não prossegue.** Sem commit dos artefatos → implementation não inicia.
 - **Execução sequencial obrigatória.** Nenhum `subagent` em paralelo.

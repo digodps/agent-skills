@@ -117,7 +117,7 @@ def lint_dotnet(cwd: Path) -> CodeReviewResult:
                 if re.search(r'\s+TODO\b|FIXME\b', line, re.I):
                     result.findings.append(Finding(
                         category=Category.LINT, severity=Severity.INFO,
-                        file=str(cs_file.relative_to(cwd)),
+                        file=safe_rel_path(cs_file, cwd),
                         line=i, description=f"TODO/FIXME in {cs_file.name}",
                         recommendation="Resolve or create a task for this item.",
                     ))
@@ -242,7 +242,7 @@ def check_owasp(cwd: Path, result: CodeReviewResult):
                     result.owasp_hits += 1
                     result.findings.append(Finding(
                         category=Category.OWASP, severity=Severity.CRITICAL,
-                        file=str(src_file.relative_to(cwd)),
+                        file=safe_rel_path(src_file, cwd),
                         line=i, description=desc, recommendation=rec, code=line.strip(),
                     ))
                     break  # one finding per line to avoid noise
@@ -269,6 +269,15 @@ NIST_PATTERNS = [
     (r'(?i)\/\/\s*(TODO|FIXME|HACK|XXX)\s*(?!.*security)',
      "NIST SSDF: Technical debt (non-security) — review in code review",
      "Address technical debt; consider in security review."),
+
+def safe_rel_path(path: Path, base: Path) -> str:
+    """Convert path to safe relative string, strip any absolute user paths."""
+    try:
+        return str(path.relative_to(base))
+    except ValueError:
+        # If not relative to base, return basename
+        return path.name
+
     # NSP6.2 — Compile-time security checks
 ]
 
@@ -300,7 +309,7 @@ def check_nist(cwd: Path, result: CodeReviewResult):
                     result.nist_hits += 1
                     result.findings.append(Finding(
                         category=Category.NIST, severity=Severity.WARNING,
-                        file=str(src_file.relative_to(cwd)),
+                        file=safe_rel_path(src_file, cwd),
                         line=i, description=desc, recommendation=rec, code=line.strip(),
                     ))
 
@@ -346,7 +355,7 @@ def check_clean_code(cwd: Path, result: CodeReviewResult):
                     result.clean_code_hits += 1
                     result.findings.append(Finding(
                         category=Category.CLEAN_CODE, severity=Severity.WARNING,
-                        file=str(src_file.relative_to(cwd)),
+                        file=safe_rel_path(src_file, cwd),
                         line=i, description=desc, recommendation="Refactor to improve readability.",
                         code=line.strip()[:100],
                     ))
@@ -392,7 +401,7 @@ def check_solid(cwd: Path, result: CodeReviewResult):
                 result.solid_hits += 1
                 result.findings.append(Finding(
                     category=Category.SOLID, severity=Severity.WARNING,
-                    file=str(src_file.relative_to(cwd)),
+                    file=safe_rel_path(src_file, cwd),
                     line=content[:content.find(block)].count('\n') + 1,
                     description=f"SOLID/SRP: Class has {len(block_lines)} lines (threshold: 100)",
                     recommendation="Split into smaller, focused classes (Single Responsibility Principle).",
@@ -408,7 +417,7 @@ def check_solid(cwd: Path, result: CodeReviewResult):
                     result.solid_hits += 1
                     result.findings.append(Finding(
                         category=Category.SOLID, severity=Severity.WARNING,
-                        file=str(src_file.relative_to(cwd)),
+                        file=safe_rel_path(src_file, cwd),
                         line=i, description=desc,
                         recommendation="Refactor to align with SOLID principles.",
                         code=line.strip()[:100],
