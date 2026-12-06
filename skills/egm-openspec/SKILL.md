@@ -233,11 +233,39 @@ Responda em formato de lista numerada. Não escreva arquivos.""", model: validat
 
 **Resultado:** O Orchestrator consolida todos os achados dos Validators.
 - Se algum achado é **CRITICAL** ou **MISSING** → Fase 5 (Loop de Correção).
-- Se todos são **WARNING** ou sem achados → Fase 6 (QA Independente).
+- Se todos são **WARNING** ou sem achados → Fase 7 (QA Independente).
 
 ---
 
-## Fase 6 — QA Independente (Orchestrator + Reviewer)
+
+---
+
+## Fase 6 — Code-Review (Orchestrator)
+
+Após a Validação por Especialista (Fase 5). Verificação automatizada de qualidade e segurança.
+
+1. **Executar script de code-review:**
+   ```bash
+   python3 scripts/code-review-skill.py --change "<change>" --run <n>
+   ```
+
+   O script executa:
+   - **Lint por stack:** dotnet build + ESLint (se frontend existir)
+   - **OWASP Top 10 (2021):** busca padrões de vulnerabilidade (injection, XSS, auth, etc.)
+   - **NIST SSDF:** hardcodes, exception swallowing, input validation
+   - **Clean Code:** nomes, complexidade, technical debt
+   - **SOLID:** god classes, type-switches, interfaces grandes, DIP
+
+2. **Avaliação do resultado:**
+   - Ler `openspec/changes/<change>/code-review-report-<n>.md`
+   - **STATUS: PASS** (zero críticos) → Fase 7 (Loop de Correção)
+   - **STATUS: FAIL** (críticos ou build falhou) → Fase 7 (Loop de Correção com Bugfix)
+
+3. **Bugfix:** Se falhou, spawna Bugfix com as últimas 25 linhas de cada erro crítico, depois volta à Fase 6.
+
+---
+
+## Fase 7 — QA Independente (Orchestrator + Reviewer)
 
 Build já validado na Fase 3. QA foca em validação comportamental.
 
@@ -263,7 +291,7 @@ Build já validado na Fase 3. QA foca em validação comportamental.
 
 ---
 
-## Fase 7 — Loop de Correção (Orchestrator + Bugfix)
+## Fase 8 — Loop de Correção (Orchestrator + Bugfix)
 
 **Máximo 5 iterações.** Ao exceder, parar e reportar bloqueio.
 
@@ -276,7 +304,7 @@ Build já validado na Fase 3. QA foca em validação comportamental.
 
 ---
 
-## Fase 8 — Encerramento (Orchestrator)
+## Fase 9 — Encerramento (Orchestrator)
 
 Com PASS:
 
