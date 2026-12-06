@@ -60,7 +60,10 @@ def install_opencode(target: Path, skill_names: list[str]):
         if src.exists():
             dst = target / name
             if dst.exists():
-                shutil.rmtree(dst)
+                if dst.is_symlink():
+                    dst.unlink()
+                else:
+                    shutil.rmtree(dst)
             shutil.copytree(src, dst)
             print(f"  → {name}")
         else:
@@ -74,7 +77,10 @@ def install_claude(target: Path, skill_names: list[str]):
         if src.exists():
             dst = target / name
             if dst.exists():
-                shutil.rmtree(dst)
+                if dst.is_symlink():
+                    dst.unlink()
+                else:
+                    shutil.rmtree(dst)
             shutil.copytree(src, dst)
             print(f"  → {name}")
         else:
@@ -88,7 +94,10 @@ def install_copilot(target: Path, skill_names: list[str]):
         if src.exists():
             dst = target / name
             if dst.exists():
-                shutil.rmtree(dst)
+                if dst.is_symlink():
+                    dst.unlink()
+                else:
+                    shutil.rmtree(dst)
             shutil.copytree(src, dst)
             print(f"  → {name}")
         else:
@@ -104,19 +113,25 @@ def install_cursor(target: Path, skill_names: list[str]):
         if not src.exists() or not skill_md.exists():
             print(f"  ! {name} not found", file=sys.stderr)
             continue
-        text = skill_md.read_text(encoding="utf-8")
+        if (target / f"{name}.mdc").exists():
+            mdc = target / f"{name}.mdc"
+            if mdc.is_symlink():
+                mdc.unlink()
+            else:
+                mdc.unlink()
+        content = skill_md.read_text(encoding="utf-8")
         fm = {}
-        m = __import__("re").match(r"---\s*\n(.*?)\n---", text, __import__("re").S)
+        m = __import__("re").match(r"---\s*\n(.*?)\n---", content, __import__("re").S)
         if m:
             for line in m.group(1).splitlines():
                 if ":" in line and not line.startswith((" ", "\t", "-")):
                     k, _, v = line.partition(":")
                     fm[k.strip()] = v.strip().strip('"').strip("'")
         desc = fm.get("description", "")
-        content = text[m.end():] if m else text
+        body = content[m.end():] if m else content
         mdc = target / f"{name}.mdc"
         mdc.write_text(
-            f"---\ndescription: {desc}\nglobs: []\nalwaysApply: false\n---\n# Skill: {name}\n\n{content}",
+            f"---\ndescription: {desc}\nglobs: []\nalwaysApply: false\n---\n# Skill: {name}\n\n{body}",
             encoding="utf-8",
         )
         print(f"  → {name}.mdc")
