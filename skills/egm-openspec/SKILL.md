@@ -1,10 +1,10 @@
 ---
 name: egm-openspec
-description: Orchestrator + Specialists para implementação OpenSpec: worktree isolada → Goldfish Review (A/S/C/Security/UX) → commit artefatos → implement → build → Validator (A/S/C/Security/UX) → QA → loop até PASS. Usa subagentes nativos do OpenCode.
+description: Orchestrator + Specialists para implementação OpenSpec: worktree isolada → Goldfish Review (A/S/C/Security/UX) → commit artefatos → implement → build → Validator (A/S/C/Security/UX) → QA → code-review → loop até PASS. PR em Markdown puro, sem caminhos locais. Usa subagentes nativos do OpenCode.
 license: MIT
 metadata:
   author: plex-autoplay
-  version: "2.1-opencode-native"
+  version: "2.2-opencode-native"
 ---
 
 # Skill `egm-openspec` (`/egm-openspec`)
@@ -308,25 +308,53 @@ Build já validado na Fase 3. QA foca em validação comportamental.
 
 Com PASS:
 
-1. **Commit implementação:**
+1. **Gerar corpo do PR em Markdown** — criar `openspec/changes/<change>/pr-body.md`:
+    ```markdown
+    ## Resumo
+    Breve descrição do que foi implementado.
+
+    ## Alterações
+    - Lista de arquivos modificados (nomes relativos, sem caminhos absolutos)
+
+    ## Relatórios QA
+    [Inserir aqui o conteúdo de qa-report-final.md em Markdown]
+
+    ## Correções aplicadas
+    [Listar correções se houver mais de uma iteração]
+
+    ## Checklist
+    - [ ] Build passou
+    - [ ] Lint passou
+    - [ ] `openspec validate <change> --strict` passou
+    - [ ] QA passou
+    - [ ] Code-review passou
+    ```
+    - **NUNCA incluir caminhos absolutos** como `/Users/`, `C:\`, ou caminhos da máquina do usuário. Usar apenas nomes relativos (`src/`, `backend/`, `<repo>/`).
+    - O conteúdo de `qa-report-final.md` é **incluído diretamente** no corpo do PR, não como link para arquivo local.
+
+2. **Commit implementação:**
    ```bash
    git add -A
    git commit -m "feat(<change>): implement <change>"
    ```
 
-2. **Push + PR:**
+3. **Push + PR:**
    ```bash
    git push -u origin feature/spec-<change>
-   gh pr create --title "feat(<change>)" --body "$(cat openspec/changes/<change>/qa-report-final.md)" --base main
+   gh pr create \
+     --title "feat(<change>): implement <change>" \
+     --body "$(cat openspec/changes/<change>/pr-body.md)" \
+     --base main
    ```
 
-3. **Relatório HTML consolidado:** Gerar `openspec/changes/<change>/report.html` com:
-   - Árvore de alterações (estilo githud/copilot) com ícones +/− por arquivo, linhas adicionadas/removidas, status (A/M/D/R)
-   - Relatórios QA por iteração como seções expansíveis
-   - Rodadas de correção e evidências de teste
-   - Próximos passos
+4. **Relatório consolidado em Markdown** — gerar `openspec/changes/<change>/report.md` (em vez de HTML) com:
+    - Árvore de alterações (nomes relativos de arquivos) com status (A/M/D/R) e linhas adicionadas/removidas
+    - Relatórios QA por iteração
+    - Rodadas de correção
+    - Evidências de teste
+    - Próximos passos
 
-4. Reportar: link do PR, relatório QA final, progresso de tarefas.
+5. Reportar: link do PR, relatório QA final, progresso de tarefas.
 
 ---
 
@@ -341,6 +369,7 @@ Com PASS:
 - **Toda correção precisa de evidência de verificação.**
 - **Segredos, credenciais e caminhos locais nunca entram em prompts, relatórios ou comentários.** Nunca exibir `/Users/`, `C:\`, ou caminhos absolutos da máquina do usuário — substituir por nomes relativos (`src/`, `backend/`, `<repo>/`).
 - **NUNCA usar caminhos absolutos em commits, PRs, reports ou prompts.**
+- **Todo PR é Markdown puro** — `pr-body.md` e `report.md` em Markdown, sem HTML. Conteúdo do QA incluído diretamente no corpo do PR.
 - **NUNCA usar `git add .` no commit de artefatos.** Adicionar apenas `openspec/changes/<change>`.
 - **Sem worktree criada → fluxo não prossegue.** Sem commit dos artefatos → implementation não inicia.
 - **Execução sequencial obrigatória.** Nenhum `subagent` em paralelo.
