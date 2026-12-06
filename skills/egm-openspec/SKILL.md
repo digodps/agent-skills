@@ -45,44 +45,9 @@ Comportamento correto:
 
 ---
 
-## Pré-Fase — Seleção de Modelos (Orchestrator)
-
-**Perguntar ao usuário antes de iniciar qualquer outra coisa.**
-
-Apresentar esta tabela e pedir confirmação ou alterações:
-
-```
-Selecione os modelos para cada papel do fluxo:
-
-  Goldfish A  (arquitetura)   →  [vazio = sessão]
-  Goldfish S (SOLID)          →  [vazio = sessão]
-  Goldfish C (Clean Code)      →  [vazio = sessão]
-  Goldfish Security (segurança) →  [vazio = sessão]
-  Goldfish UX (design / UX)    →  [vazio = sessão]
-  Developer     (implementação) →  [vazio = sessão]
-  Fallback Developer  →  [vazio = sessão]
-  Reviewer      (QA)          →  [vazio = sessão]
-  Bugfix        (correção)    →  [vazio = sessão]
-
-Deixe vazio para usar o modelo da sessão.
-Preencha provider/model (ex: splash/unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M).
-
-Fallback Developer: se o Developer falhar 2x no mesmo ciclo,
-troca para este modelo (deve ser mais forte que o Developer).
-```
-
-Após confirmação do usuário:
-- Guardar cada escolha em variáveis: `goldfish_a_model`, `goldfish_s_model`, `goldfish_c_model`, `goldfish_security_model`, `goldfish_ux_model`, `developer_model`, `developer_fallback_model`, `validator_model`, `reviewer_model`, `bugfix_model`
-- Válido usar `"nil"` (ou deixar vazio) = modelo padrão da sessão
-- O fallback Developer **deve** ser um modelo diferente do Developer (ou nil se o usuário quiser usar o default da sessão)
-
-**Nada acontece antes da confirmação do modelo.**
-
----
-
 ## Fase 0 — Worktree Isolada (Orchestrator)
 
-**Primeiro passo OBRIGATÓRIO após confirmação dos modelos.** Executar imediatamente com tool calls. Nada antes disso.
+**Primeiro passo OBRIGATÓRIO.** Executar imediatamente com tool calls.
 
 1. Determinar `<change>`: argumento fornecido → contexto da conversa → perguntar ao usuário.
 2. Verificar estado: executar `shell(command: "git status --porcelain")`. Se houver mudanças não relacionadas à change, parar e perguntar (**nunca** usar `git add .`).
@@ -121,17 +86,17 @@ Já dentro da worktree:
 
    **Goldfish A (Arquitetura):**
    ```
-   subagent(description: "Goldfish A - Architecture Review", prompt: """Na worktree atual, leia APENAS openspec/changes/<change>/proposal.md e design.md. Liste no máximo 5 achados críticos de Arquitetura e Dependências. Para cada achado: arquivo:linha, problema, severidade (CRITICAL/WARNING). Responda em formato de lista numerada. Não escreva arquivos.""", model: goldfish_a_model)
+   subagent(description: "Goldfish A - Architecture Review", prompt: """Na worktree atual, leia APENAS openspec/changes/<change>/proposal.md e design.md. Liste no máximo 5 achados críticos de Arquitetura e Dependências. Para cada achado: arquivo:linha, problema, severidade (CRITICAL/WARNING). Responda em formato de lista numerada. Não escreva arquivos.""")
    ```
 
    **Goldfish S (SOLID):**
    ```
-   subagent(description: "Goldfish S - SOLID Review", prompt: """Na worktree atual, leia APENAS openspec/changes/<change>/proposal.md e design.md. Liste no máximo 5 achados críticos de SOLID, Contratos e Coesão. Para cada achado: arquivo:linha, problema, severidade. Responda em formato de lista numerada. Não escreva arquivos.""", model: goldfish_s_model)
+   subagent(description: "Goldfish S - SOLID Review", prompt: """Na worktree atual, leia APENAS openspec/changes/<change>/proposal.md e design.md. Liste no máximo 5 achados críticos de SOLID, Contratos e Coesão. Para cada achado: arquivo:linha, problema, severidade. Responda em formato de lista numerada. Não escreva arquivos.""")
    ```
 
    **Goldfish C (Clean Code):**
    ```
-   subagent(description: "Goldfish C - Clean Code Review", prompt: """Na worktree atual, leia APENAS openspec/changes/<change>/proposal.md e design.md. Liste no máximo 5 achados críticos de Clean Code, Edge Cases e Testabilidade. Para cada achado: arquivo:linha, problema, severidade. Responda em formato de lista numerada. Não escreva arquivos.""", model: goldfish_c_model)
+   subagent(description: "Goldfish C - Clean Code Review", prompt: """Na worktree atual, leia APENAS openspec/changes/<change>/proposal.md e design.md. Liste no máximo 5 achados críticos de Clean Code, Edge Cases e Testabilidade. Para cada achado: arquivo:linha, problema, severidade. Responda em formato de lista numerada. Não escreva arquivos.""")
    ```
 
     **Goldfish Security (Segurança e Validação de Segurança):**
@@ -145,7 +110,7 @@ Já dentro da worktree:
     - Validação de segurança em toda a cadeia de dados
     - Liste no máximo 5 achados críticos de segurança. Para cada achado: arquivo:linha, problema, severidade (CRITICAL/WARNING).
     - A SEGURANÇA É OBRIGATÓRIA: é imprescindível revisar aspectos de segurança.
-    Responda em formato de lista numerada. Não escreva arquivos.""", model: goldfish_security_model)
+    Responda em formato de lista numerada. Não escreva arquivos.""")
     ```
 
    **Goldfish UX (Design e Experiência do Usuário):**
@@ -155,7 +120,7 @@ Já dentro da worktree:
    - Se não há design.md formal, avalie padrões de UX (consistência visual, acessibilidade, feedback ao usuário, navegabilidade, usabilidade).
    - Liste no máximo 5 achados críticos de UX/Design. Para cada achado: arquivo:linha, problema, severidade (CRITICAL/WARNING).
    - O UX DEVE SER ANALISADO: é obrigatório revisar aspectos de experiência do usuário.
-   Responda em formato de lista numerada. Não escreva arquivos.""", model: goldfish_ux_model)
+   Responda em formato de lista numerada. Não escreva arquivos.""")
    ```
 
 3. **Consolidar achados:** O Orchestrator classifica cada achado como **aceito**, **rejeitado** (com motivo), ou **parcial**.
@@ -181,17 +146,17 @@ Já dentro da worktree:
 ## Fase 3 — Implementação por Tarefa (Orchestrator + Developer)
 
 1. Ler `openspec/changes/<change>/tasks.md` e identificar tarefas pendentes (`- [ ]`).
-2. Definir `current_dev_model = developer_model` (modelo escolhido pelo usuário na Pré-Fase) e `dev_errors = 0`.
+2. Inicializar `dev_errors = 0`.
 3. Iterar cada tarefa pendente:
 
    **Spawna Developer:**
    ```
-   subagent(description: "Developer - implement [TAREFA]", prompt: """Na worktree atual, leia openspec/changes/<change>/design.md e tasks.md. Implemente APENAS a tarefa: '[TAREFA]'. Siga o contrato de diretórios da task. Marque `- [x]` em tasks.md após concluir. Rode o build/teste específico. Responda com: arquivos alterados, build status, e o conteúdo atualizado da tasks.md.""", model: current_dev_model)
+   subagent(description: "Developer - implement [TAREFA]", prompt: """Na worktree atual, leia openspec/changes/<change>/design.md e tasks.md. Implemente APENAS a tarefa: '[TAREFA]'. Siga o contrato de diretórios da task. Marque `- [x]` em tasks.md após concluir. Rode o build/teste específico. Responda com: arquivos alterados, build status, e o conteúdo atualizado da tasks.md.""")
    ```
 
 4. **Fallback:** Se o Developer reportar erro de compilação ou não concluir a tarefa:
    - `dev_errors += 1`
-   - Se `dev_errors >= 2` → `current_dev_model = developer_fallback_model` (modelo escolhido pelo usuário na Pré-Fase)
+    - Se `dev_errors >= 2` → usar o modelo padrão da sessão para o Developer limpo
    - Spawna Developer limpo **apenas** com as últimas 25 linhas do erro.
 
 5. **Build gate após todas as tarefas:** O Orchestrator executa `./scripts/build.sh`.
@@ -221,7 +186,7 @@ O GOLDIFI[LETTRA] planejou revisões sobre [ASPECTO]. VALIDAR SE ISSO FOI EXECUT
 4. Liste no máximo 5 achados: arquivo:linha, o que foi planejado, o que foi implementado (ou falta), severidade (CRITICAL/MISSING/WARNING).
 5. Se o Goldfish X apontou achados em deficiencias_resolvidas.md, confirme que foram resolvidos.
 
-Responda em formato de lista numerada. Não escreva arquivos.""", model: validator_model)
+Responda em formato de lista numerada. Não escreva arquivos.""")
 ```
 
 **Ordem de execução:**
@@ -282,7 +247,7 @@ Build já validado na Fase 3. QA foca em validação comportamental.
       b) Menus funcionando (abertura, navegação, fechamento, estados ativos)
    6. Salvar em openspec/changes/<change>/qa-report-<n>.md começando com STATUS: PASS ou STATUS: FAIL, seguido de lista numerada (arquivo:linha + problema + evidência).
 
-   Responda ao chat APENAS com STATUS: PASS ou STATUS: FAIL.""", model: reviewer_model)
+   Responda ao chat APENAS com STATUS: PASS ou STATUS: FAIL.""")
    ```
 
 2. **Avaliação do Orchestrator:**
@@ -297,7 +262,7 @@ Build já validado na Fase 3. QA foca em validação comportamental.
 
 1. **Spawna Bugfix:**
    ```
-   subagent(description: "Bugfix - corrigir achados do QA", prompt: """Na worktree atual, leia openspec/changes/<change>/qa-report-<n>.md e a spec. Corrija TODOS os bugs listados. Rode o build completo (`./scripts/build.sh`). Marque `- [x]` nas tasks que foram corrigidas. Responda com: o que foi corrigido, arquivos alterados, status do build.""", model: bugfix_model)
+   subagent(description: "Bugfix - corrigir achados do QA", prompt: """Na worktree atual, leia openspec/changes/<change>/qa-report-<n>.md e a spec. Corrija TODOS os bugs listados. Rode o build completo (`./scripts/build.sh`). Marque `- [x]` nas tasks que foram corrigidas. Responda com: o que foi corrigido, arquivos alterados, status do build.""")
    ```
 
 2. Voltar à **Fase 6** (novamente Reviewer → avaliação → PASS/FAIL).
