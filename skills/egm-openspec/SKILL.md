@@ -1,6 +1,6 @@
 ---
 name: egm-openspec
-description: Orchestrator + Specialists para implementação OpenSpec: worktree isolada → Goldfish Review (A/S/C/UX) → commit artefatos → implement → build → QA → loop até PASS. Usa subagentes nativos do OpenCode.
+description: Orchestrator + Specialists para implementação OpenSpec: worktree isolada → Goldfish Review (A/S/C/Security/UX) → commit artefatos → implement → build → Validator (A/S/C/Security/UX) → QA → loop até PASS. Usa subagentes nativos do OpenCode.
 license: MIT
 metadata:
   author: plex-autoplay
@@ -19,9 +19,11 @@ Este fluxo usa o padrão **Orchestrator + Specialists** nativo do OpenCode:
 | **Goldfish A** | Revisor de arquitetura e dependências | `subagent` — só leitura, prompt curto |
 | **Goldfish S** | Revisor SOLID e coesão | `subagent` — só leitura, prompt curto |
 | **Goldfish C** | Revisor Clean Code e testabilidade | `subagent` — só leitura, prompt curto |
+| **Goldfish Security** | Revisor de segurança e validação de segurança | `subagent` — só leitura, prompt curto |
 | **Goldfish UX** | Revisor UX e design — garante que a interface respeite design system e experiência do usuário | `subagent` — só leitura, prompt curto |
 | **Developer** | Implementa tarefas do `tasks.md` | `subagent` — trabalha na worktree |
 | **Reviewer** | QA independente (validação funcional, lint, build, UI) | `subagent` — só leitura + Playwright |
+| **Validator** | Revisor especialista: valida que cada Goldfish revisou que o planejado foi executado | `subagent` — só leitura |
 | **Bugfix** | Corrige bugs listados no relatório QA | `subagent` — só leitura + escrita |
 
 **Regra de execução:** macOS/MLX RAM unificada limitada. **NUNCA chame `subagent` em paralelo.** Aguarde a conclusão completa de um sub-agente antes de invocar o próximo.
@@ -54,8 +56,9 @@ Selecione os modelos para cada papel do fluxo:
 
   Goldfish A  (arquitetura)   →  [vazio = sessão]
   Goldfish S (SOLID)          →  [vazio = sessão]
-  Goldfish C (Clean Code)     →  [vazio = sessão]
-  Goldfish UX (design / UX)   →  [vazio = sessão]
+  Goldfish C (Clean Code)      →  [vazio = sessão]
+  Goldfish Security (segurança) →  [vazio = sessão]
+  Goldfish UX (design / UX)    →  [vazio = sessão]
   Developer     (implementação) →  [vazio = sessão]
   Fallback Developer  →  [vazio = sessão]
   Reviewer      (QA)          →  [vazio = sessão]
@@ -69,7 +72,7 @@ troca para este modelo (deve ser mais forte que o Developer).
 ```
 
 Após confirmação do usuário:
-- Guardar cada escolha em variáveis: `goldfish_a_model`, `goldfish_s_model`, `goldfish_c_model`, `goldfish_ux_model`, `developer_model`, `developer_fallback_model`, `reviewer_model`, `bugfix_model`
+- Guardar cada escolha em variáveis: `goldfish_a_model`, `goldfish_s_model`, `goldfish_c_model`, `goldfish_security_model`, `goldfish_ux_model`, `developer_model`, `developer_fallback_model`, `validator_model`, `reviewer_model`, `bugfix_model`
 - Válido usar `"nil"` (ou deixar vazio) = modelo padrão da sessão
 - O fallback Developer **deve** ser um modelo diferente do Developer (ou nil se o usuário quiser usar o default da sessão)
 
@@ -114,7 +117,7 @@ Já dentro da worktree:
    - Se `state: blocked` ou `missingArtifacts` não vazio → parar e reportar.
    - Ler todos os `contextFiles` retornado.
 
-2. **Goldfish Review Sequencial** (3 subagents, um por vez):
+2. **Goldfish Review Sequencial** (5 subagents, um por vez):
 
    **Goldfish A (Arquitetura):**
    ```
@@ -130,6 +133,20 @@ Já dentro da worktree:
    ```
    subagent(description: "Goldfish C - Clean Code Review", prompt: """Na worktree atual, leia APENAS openspec/changes/<change>/proposal.md e design.md. Liste no máximo 5 achados críticos de Clean Code, Edge Cases e Testabilidade. Para cada achado: arquivo:linha, problema, severidade. Responda em formato de lista numerada. Não escreva arquivos.""", model: goldfish_c_model)
    ```
+
+    **Goldfish Security (Segurança e Validação de Segurança):**
+    ```
+    subagent(description: "Goldfish Security - Security Review", prompt: """Na worktree atual, leia APENAS openspec/changes/<change>/proposal.md, design.md e tasks.md. Avalie segurança:
+    - Validação de input e sanitização em todas as entradas de dados
+    - Autenticação e autorização: se há proteção adequada de rotas/endpoints
+    - Segurança de dados: sensíveis nunca em logs, prompts ou relatórios
+    - Dependências: verificar vulnerabilidades conhecidas
+    - XSS, CSRF, SQL injection: padrões de proteção implementados
+    - Validação de segurança em toda a cadeia de dados
+    - Liste no máximo 5 achados críticos de segurança. Para cada achado: arquivo:linha, problema, severidade (CRITICAL/WARNING).
+    - A SEGURANÇA É OBRIGATÓRIA: é imprescindível revisar aspectos de segurança.
+    Responda em formato de lista numerada. Não escreva arquivos.""", model: goldfish_security_model)
+    ```
 
    **Goldfish UX (Design e Experiência do Usuário):**
    ```
@@ -183,7 +200,44 @@ Já dentro da worktree:
 
 ---
 
-## Fase 4 — QA Independente (Orchestrator + Reviewer)
+
+---
+
+## Fase 5 — Validação por Especialista (Orchestrator + Validators)
+
+Após a implementação (Fase 3) e build validado. Cada Goldfish tem um **Validator** dedicado que verifica se o que foi planejado foi realmente executado.
+
+**Regra:** sequencial, um por vez. Nenhum Validator em paralelo.
+
+Para cada Goldfish (na ordem A → S → C → Security → UX), o Orchestrator spawna um **Validator** correspondente:
+
+```
+subagent(description: "[Goldfish] Validator - validar [aspecto] implementado", prompt: """Na worktree atual, leia openspec/changes/<change>/proposal.md, design.md, tasks.md e deficiencias_resolvidas.md.
+
+O GOLDIFI[LETTRA] planejou revisões sobre [ASPECTO]. VALIDAR SE ISSO FOI EXECUTADO:
+1. Leia TODOS os arquivos alterados pela implementação (git diff --name-only).
+2. Para CADA arquivo modificado que se relaciona com [ASPECTO], verifique se as decisões/planejamentos do Goldfish foram realmente aplicados no código.
+3. Compare o que foi planejado no design.md e proposal.md com a implementação real.
+4. Liste no máximo 5 achados: arquivo:linha, o que foi planejado, o que foi implementado (ou falta), severidade (CRITICAL/MISSING/WARNING).
+5. Se o Goldfish X apontou achados em deficiencias_resolvidas.md, confirme que foram resolvidos.
+
+Responda em formato de lista numerada. Não escreva arquivos.""", model: validator_model)
+```
+
+**Ordem de execução:**
+1. **A Validator** → valida que arquitetura e dependências planejadas foram implementadas
+2. **S Validator** → valida que princípios SOLID e coesão foram aplicados
+3. **C Validator** → valida que Clean Code, Edge Cases e testabilidade foram implementados
+4. **Security Validator** → valida que segurança e validação de segurança foram aplicados
+5. **UX Validator** → valida que design e experiência do usuário foram respeitados
+
+**Resultado:** O Orchestrator consolida todos os achados dos Validators.
+- Se algum achado é **CRITICAL** ou **MISSING** → Fase 5 (Loop de Correção).
+- Se todos são **WARNING** ou sem achados → Fase 6 (QA Independente).
+
+---
+
+## Fase 6 — QA Independente (Orchestrator + Reviewer)
 
 Build já validado na Fase 3. QA foca em validação comportamental.
 
@@ -204,12 +258,12 @@ Build já validado na Fase 3. QA foca em validação comportamental.
    ```
 
 2. **Avaliação do Orchestrator:**
-   - **STATUS: PASS** → Fase 6.
-   - **STATUS: FAIL** → Fase 5.
+   - **STATUS: PASS** → Fase 8.
+   - **STATUS: FAIL** → Fase 7.
 
 ---
 
-## Fase 5 — Loop de Correção (Orchestrator + Bugfix)
+## Fase 7 — Loop de Correção (Orchestrator + Bugfix)
 
 **Máximo 5 iterações.** Ao exceder, parar e reportar bloqueio.
 
@@ -218,11 +272,11 @@ Build já validado na Fase 3. QA foca em validação comportamental.
    subagent(description: "Bugfix - corrigir achados do QA", prompt: """Na worktree atual, leia openspec/changes/<change>/qa-report-<n>.md e a spec. Corrija TODOS os bugs listados. Rode o build completo (`./scripts/build.sh`). Marque `- [x]` nas tasks que foram corrigidas. Responda com: o que foi corrigido, arquivos alterados, status do build.""", model: bugfix_model)
    ```
 
-2. Voltar à **Fase 4** (novamente Reviewer → avaliação → PASS/FAIL).
+2. Voltar à **Fase 6** (novamente Reviewer → avaliação → PASS/FAIL).
 
 ---
 
-## Fase 6 — Encerramento (Orchestrator)
+## Fase 8 — Encerramento (Orchestrator)
 
 Com PASS:
 
